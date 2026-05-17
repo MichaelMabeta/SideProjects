@@ -1,0 +1,110 @@
+?? 1. Importing Libraries
+python
+CopyEdit
+import pandas as pd 
+import matplotlib.pyplot as plt
+import numpy as np
+These are Python libraries:
+* pandas (pd): Handles tables (like spreadsheets). Think of it as Excel inside Python.
+* matplotlib.pyplot (plt): Used for plotting/graphing.
+* numpy (np): Helps with mathematical calculations (especially arrays and fast math).
+
+?? 2. Loading the Data
+python
+CopyEdit
+file_path = r"C:\Users\Matseli\Desktop\Projects\Trading\GBPUSDM15.csv"
+df = pd.read_csv(file_path, delimiter="\t", usecols=range(6))
+This does three things:
+* Points to the file on your computer (your .csv file).
+* Loads it into a DataFrame (a table-like structure in pandas).
+* delimiter="\t" means the file uses tab spacing between columns.
+* usecols=range(6) means we only take the first 6 columns.
+
+?? 3. Checking the Columns
+python
+CopyEdit
+print("Columns in CSV:", df.columns) 
+print("Sample 'Time' values:", df['Time'].head())
+This just prints the column names and first few rows of the Time column so you can see what you're working with.
+
+?? 4. Converting Time
+python
+CopyEdit
+df['Time'] = pd.to_datetime(df['Time'], errors='coerce')
+* This line converts the Time column from a string to a proper date/time format.
+* errors='coerce' means: If any date is invalid, turn it into NaT (not a time, like NaN for time).
+Then we check for errors:
+python
+CopyEdit
+num_invalid_times = df['Time'].isna().sum()
+print(f"Number of invalid 'Time' entries after conversion: {num_invalid_times}")
+If there are bad time values, this prints how many there are.
+python
+CopyEdit
+df = df.dropna(subset=['Time'])
+We remove those bad rows.
+
+?? 5. Calculating True Range (Volatility)
+This is the core of the ATR calculation.
+python
+CopyEdit
+df['high_low'] = df['High'] - df['Low']
+df['high_close_prev'] = np.abs(df['High'] - df['Close'].shift(1))
+df['low_close_prev'] = np.abs(df['Low'] - df['Close'].shift(1))
+df['true_range'] = df[['high_low', 'high_close_prev', 'low_close_prev']].max(axis=1)
+* True Range is a way of measuring how much price moved in a bar.
+* There are 3 possibilities for how far price moved:
+1. High - Low (standard range of the candle)
+2. High - Previous Close
+3. Low - Previous Close
+* We take the largest of the 3 as the true_range.
+
+?? 6. Calculating ATR (Average True Range)
+python
+CopyEdit
+df['ATR_7'] = df['true_range'].rolling(window=7).mean()
+df['ATR_14'] = df['true_range'].rolling(window=14).mean()
+df['ATR_21'] = df['true_range'].rolling(window=21).mean()
+df['ATR_15'] = df['true_range'].rolling(window=15).mean()
+* .rolling(window=7).mean() means: Take the average of the last 7 bars.
+* This gives us a smooth measure of average volatility over time.
+* Traders use different window sizes (7, 14, 21) based on how fast or slow they want to see changes.
+
+?? 7. Select Last 200 Rows for Plotting
+python
+CopyEdit
+atr_plot_data = df[['Time', 'ATR_7', 'ATR_14', 'ATR_21', 'ATR_15']].tail(200).set_index('Time')
+* Take the last 200 rows (so your chart is not too cluttered).
+* Set Time as the x-axis for the plot.
+
+?? 8. Plotting the ATR Lines
+python
+CopyEdit
+plt.figure(figsize=(14, 6))
+plt.plot(atr_plot_data.index, atr_plot_data['ATR_7'], label='ATR(7)', color='orange')
+plt.plot(atr_plot_data.index, atr_plot_data['ATR_14'], label='ATR(14)', color='blue')
+plt.plot(atr_plot_data.index, atr_plot_data['ATR_21'], label='ATR(21)', color='green')
+plt.plot(atr_plot_data.index, atr_plot_data['ATR_15'], label='ATR_15', color='black')
+* plt.plot(x, y) draws a line graph.
+* Each ATR is drawn in a different color.
+Other lines:
+python
+CopyEdit
+plt.title('ATR Comparison (GBPUSD, 15-Min Chart)')
+plt.xlabel('Time')
+plt.ylabel('ATR Value')
+plt.legend()
+plt.grid(True)
+plt.tight_layout()
+plt.show()
+* Adds title, axis labels, legend, and grid.
+* plt.show() displays the plot.
+
+?? Summary
+You are:
+1. Loading GBPUSD 15-minute candle data.
+2. Converting time properly.
+3. Measuring how volatile each candle is using True Range.
+4. Taking average of that range over different windows to compute ATR.
+5. Plotting 4 ATR lines so you can visually compare how volatility changes.
+
